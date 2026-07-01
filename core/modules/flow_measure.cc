@@ -12,8 +12,15 @@
 
 /*----------------------------------------------------------------------------------*/
 const Commands FlowMeasure::cmds = {
+    // "read" walks the flow table with rte_hash_iterate, which is not safe
+    // against a concurrent rte_hash_add_key from the datapath (ProcessBatch).
+    // The double buffer does not guarantee the buffer being read is quiescent
+    // (in-flight packets can still be inserting into it), so run "read" with
+    // the workers paused (THREAD_UNSAFE) rather than concurrently. Marking it
+    // THREAD_SAFE races the datapath and segfaults dereferencing a key that
+    // rte_hash_iterate returned but a concurrent insert then invalidated.
     {"read", "FlowMeasureCommandReadArg",
-     MODULE_CMD_FUNC(&FlowMeasure::CommandReadStats), Command::THREAD_SAFE},
+     MODULE_CMD_FUNC(&FlowMeasure::CommandReadStats), Command::THREAD_UNSAFE},
     {"flip", "FlowMeasureCommandFlipArg",
      MODULE_CMD_FUNC(&FlowMeasure::CommandFlipFlag), Command::THREAD_SAFE},
 };
